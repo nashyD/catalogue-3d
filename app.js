@@ -2,7 +2,7 @@
 const PROJECTS = [
   { name: "TSD Ventures",                url: "https://tsd-ventures.com" },
   { name: "TSD Modernization Solutions", url: "https://tsd-modernization.com" },
-  { name: "TSD Mobile Detailing",        url: "https://tsd-mobile-detailing.vercel.app" },
+  { name: "TSD Mobile Detailing",        url: "https://tsd-detailing.com" },
   { name: "Agent Arcade",                url: "https://agent-catalogue.vercel.app" },
   { name: "TSD Dialer",                  url: "https://tsd-dialer.vercel.app" },
   { name: "Math Helper",                 url: "https://math-explainer.vercel.app" },
