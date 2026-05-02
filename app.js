@@ -9,6 +9,7 @@ const PROJECTS = [
   { name: "Boat Detailing",              url: "https://boat-detailing.vercel.app" },
   { name: "Stock Forecast",              url: "https://stock-forecast-sepia.vercel.app" },
   { name: "Leadership User Manual",      url: "https://leadership-user-manual.vercel.app" },
+  { name: "Idea Sandbox",                url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
 ];
 
 const host = (u) => {
