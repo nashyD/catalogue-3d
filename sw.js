@@ -1,4 +1,4 @@
-const CACHE = "tsd-catalogue-v1";
+const CACHE = "tsd-catalogue-v2";
 const ASSETS = [
   "/",
   "/index.html",
