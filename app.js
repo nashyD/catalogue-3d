@@ -9,15 +9,15 @@ const SECTIONS = [
       { name: "Agent Arcade",                url: "https://agent-catalogue.vercel.app" },
       { name: "TSD Dialer",                  url: "https://tsd-dialer.vercel.app" },
       { name: "Boat Detailing",              url: "https://boat-detailing.vercel.app" },
+      { name: "Project Proposals",           url: "https://project-proposals-ruddy.vercel.app" },
     ],
   },
   {
     title: "Personal",
     projects: [
-      { name: "Stock Forecast",    url: "https://stock-forecast-sepia.vercel.app" },
-      { name: "Idea Sandbox",      url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
-      { name: "Project Proposals", url: "https://project-proposals-ruddy.vercel.app" },
-      { name: "Apartment",         url: "https://apartment-five-xi.vercel.app" },
+      { name: "Stock Forecast", url: "https://stock-forecast-sepia.vercel.app" },
+      { name: "Idea Sandbox",   url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
+      { name: "Apartment",      url: "https://apartment-five-xi.vercel.app" },
     ],
   },
   {
