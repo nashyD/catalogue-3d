@@ -1,4 +1,4 @@
-// SECTIONS — edit titles, names, urls, and (optional) descriptions here.
+// SECTIONS — Home tab. Edit titles, names, urls, and (optional) descriptions here.
 const SECTIONS = [
   {
     title: "TSD",
@@ -14,15 +14,58 @@ const SECTIONS = [
   {
     title: "Personal",
     projects: [
-      { name: "Stock Forecast",         url: "https://stock-forecast-sepia.vercel.app" },
-      { name: "Leadership User Manual", url: "https://leadership-user-manual.vercel.app" },
-      { name: "Idea Sandbox",           url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
+      { name: "Stock Forecast",    url: "https://stock-forecast-sepia.vercel.app" },
+      { name: "Idea Sandbox",      url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
+      { name: "Project Proposals", url: "https://project-proposals-ruddy.vercel.app" },
+      { name: "Apartment",         url: "https://apartment-five-xi.vercel.app" },
     ],
   },
   {
     title: "School",
     projects: [
-      { name: "Math Helper", url: "https://math-explainer.vercel.app" },
+      { name: "Math Helper",            url: "https://math-explainer.vercel.app" },
+      { name: "Leadership User Manual", url: "https://leadership-user-manual.vercel.app" },
+    ],
+  },
+];
+
+// STACKS — Stack tab. Service sign-in links grouped by project.
+// `icon` is optional; if omitted, the favicon for the URL's host is used.
+const ICON_COLOR = "7BB8E0";
+const si = (slug) => `https://cdn.simpleicons.org/${slug}/${ICON_COLOR}`;
+
+const STACKS = [
+  {
+    project: "TSD Modernization Solutions",
+    services: [
+      { name: "Supabase",  url: "https://supabase.com/dashboard",                                  icon: si("supabase") },
+      { name: "Vapi",      url: "https://dashboard.vapi.ai" },
+      { name: "Cal.com",   url: "https://app.cal.com",                                             icon: si("caldotcom") },
+      { name: "Vercel",    url: "https://vercel.com/nashyds-projects/tsd-modernization-solutions", icon: si("vercel") },
+      { name: "GitHub",    url: "https://github.com/nashyD/tsd-modernization-solutions",           icon: si("github") },
+      { name: "Resend",    url: "https://resend.com/overview",                                     icon: si("resend") },
+    ],
+  },
+  {
+    project: "TSD Mobile Detailing",
+    services: [
+      { name: "Vercel", url: "https://vercel.com/nashyds-projects/tsd-mobile-detailing", icon: si("vercel") },
+      { name: "GitHub", url: "https://github.com/nashyD/tsd-mobile-detailing",           icon: si("github") },
+    ],
+  },
+  {
+    project: "TSD Dialer",
+    services: [
+      { name: "Telnyx", url: "https://portal.telnyx.com/#/login" },
+      { name: "Vercel", url: "https://vercel.com/nashyds-projects/tsd-dialer", icon: si("vercel") },
+      { name: "GitHub", url: "https://github.com/nashyD/tsd-dialer",           icon: si("github") },
+    ],
+  },
+  {
+    project: "TSD Ventures",
+    services: [
+      { name: "Vercel", url: "https://vercel.com/nashyds-projects/tsd-ventures", icon: si("vercel") },
+      { name: "GitHub", url: "https://github.com/nashyD/tsd-ventures",           icon: si("github") },
     ],
   },
 ];
@@ -38,6 +81,10 @@ const escape = (s) => String(s).replace(/[&<>"']/g, (c) => (
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
+const faviconFor = (u) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(u))}&sz=128`;
+const iconFor = (svc) => svc.icon || faviconFor(svc.url);
+
+// ── Home tab rendering ─────────────────────────────────────────────
 const cardHTML = (p, i) => `
   <a class="card" href="${escape(p.url)}" target="_blank" rel="noopener noreferrer" style="--i:${i}" aria-label="${escape(p.name)}, opens ${escape(host(p.url))} in a new tab">
     <span class="prism" aria-hidden="true">
@@ -66,8 +113,92 @@ const sectionHTML = (s) => {
   `;
 };
 
-const catalogue = document.getElementById("catalogue");
-catalogue.innerHTML = SECTIONS.map(sectionHTML).join("");
+// ── Stack tab rendering ────────────────────────────────────────────
+const serviceCardHTML = (svc, i) => `
+  <a class="card service-card" href="${escape(svc.url)}" target="_blank" rel="noopener noreferrer" style="--i:${i}" aria-label="${escape(svc.name)} sign in, opens ${escape(host(svc.url))} in a new tab">
+    <span class="service-icon" aria-hidden="true">
+      <img src="${escape(iconFor(svc))}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+    </span>
+    <span class="card-body">
+      <span class="card-name">${escape(svc.name)}</span>
+      <span class="card-meta">${escape(host(svc.url))}</span>
+    </span>
+    <span class="card-arrow" aria-hidden="true">&#8599;</span>
+  </a>
+`;
+
+let stackIndex = 0;
+const stackProjectHTML = (sp, idx) => {
+  const cards = sp.services.map((svc) => serviceCardHTML(svc, stackIndex++)).join("");
+  const id = `stk-${idx}`;
+  return `
+    <section class="stack-project" aria-labelledby="${id}">
+      <h2 class="stack-title" id="${id}">${escape(sp.project)}</h2>
+      <div class="diamond-divider small" aria-hidden="true">
+        <span class="line"></span>
+        <span class="diamond">&#9670;</span>
+        <span class="line"></span>
+      </div>
+      <div class="grid">${cards}</div>
+    </section>
+  `;
+};
+
+document.getElementById("catalogue").innerHTML = SECTIONS.map(sectionHTML).join("");
+document.getElementById("stack").innerHTML = STACKS.map(stackProjectHTML).join("");
+
+// Favicon fallback if Simple Icons returns 404 for an icon slug.
+document.querySelectorAll(".service-icon img").forEach((img) => {
+  img.addEventListener("error", () => {
+    const link = img.closest("a");
+    if (!link) return;
+    const fb = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host(link.href))}&sz=128`;
+    if (img.src !== fb) img.src = fb;
+  }, { once: true });
+});
+
+// ── Tabs ───────────────────────────────────────────────────────────
+const tabs = document.querySelectorAll(".tab");
+const panels = {
+  home: document.querySelector('[data-panel="home"]'),
+  stack: document.querySelector('[data-panel="stack"]'),
+};
+
+const setTab = (name, { updateHash = true } = {}) => {
+  if (!panels[name]) name = "home";
+  tabs.forEach((t) => {
+    const active = t.dataset.tab === name;
+    t.classList.toggle("is-active", active);
+    t.setAttribute("aria-selected", String(active));
+    t.tabIndex = active ? 0 : -1;
+  });
+  Object.entries(panels).forEach(([key, el]) => { el.hidden = key !== name; });
+  if (updateHash) {
+    const next = name === "home" ? location.pathname + location.search : `#${name}`;
+    if (location.hash !== (name === "home" ? "" : `#${name}`)) {
+      history.replaceState(null, "", next);
+    }
+  }
+};
+
+tabs.forEach((t) => {
+  t.addEventListener("click", () => setTab(t.dataset.tab));
+  t.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const arr = Array.from(tabs);
+    const i = arr.indexOf(t);
+    const next = arr[(i + (e.key === "ArrowRight" ? 1 : -1) + arr.length) % arr.length];
+    next.focus();
+    setTab(next.dataset.tab);
+  });
+});
+
+window.addEventListener("hashchange", () => {
+  setTab(location.hash === "#stack" ? "stack" : "home", { updateHash: false });
+});
+
+setTab(location.hash === "#stack" ? "stack" : "home", { updateHash: false });
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

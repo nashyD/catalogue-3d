@@ -148,11 +148,103 @@ a { color: inherit; text-decoration: none; }
   margin: 0 0 12px;
 }
 
+/* ── Tabs ──────────────────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0;
+  margin: 0 auto clamp(36px, 5vw, 52px);
+  border-bottom: 1px solid var(--c-border);
+  max-width: 480px;
+  animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+}
+.tab {
+  position: relative;
+  flex: 1;
+  background: none;
+  border: 0;
+  color: var(--c-text-muted);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  padding: 14px 24px;
+  cursor: pointer;
+  transition: color 220ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab:hover { color: var(--c-text); }
+.tab.is-active { color: var(--c-carolina-light); }
+.tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c-carolina-light);
+  border-radius: 2px;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--c-carolina-light);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 /* ── Catalogue (sections) ──────────────────────────────────────── */
 .catalogue {
   display: flex;
   flex-direction: column;
   gap: clamp(36px, 5vw, 52px);
+}
+.catalogue[hidden],
+.stack[hidden] { display: none; }
+
+/* ── Stack tab ─────────────────────────────────────────────────── */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(48px, 7vw, 80px);
+}
+.stack-project {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.stack-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  color: var(--c-text);
+  text-align: center;
+}
+.stack-project .diamond-divider {
+  margin: 4px 0 clamp(20px, 3vw, 28px);
+}
+.stack-project .grid { width: 100%; }
+
+.service-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.service-icon img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
 }
 
 .section { display: block; }
