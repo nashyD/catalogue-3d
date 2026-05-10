@@ -38,19 +38,25 @@ const STACKS = [
   {
     project: "TSD Modernization Solutions",
     services: [
-      { name: "Supabase",  url: "https://supabase.com/dashboard",                                  icon: si("supabase") },
-      { name: "Vapi",      url: "https://dashboard.vapi.ai" },
-      { name: "Cal.com",   url: "https://app.cal.com",                                             icon: si("caldotcom") },
-      { name: "Vercel",    url: "https://vercel.com/nashyds-projects/tsd-modernization-solutions", icon: si("vercel") },
-      { name: "GitHub",    url: "https://github.com/nashyD/tsd-modernization-solutions",           icon: si("github") },
-      { name: "Resend",    url: "https://resend.com/overview",                                     icon: si("resend") },
+      { name: "Supabase",   url: "https://supabase.com/dashboard",                                  icon: si("supabase") },
+      { name: "Vapi",       url: "https://dashboard.vapi.ai" },
+      { name: "Deepgram",   url: "https://console.deepgram.com",                                    icon: si("deepgram") },
+      { name: "ElevenLabs", url: "https://elevenlabs.io/app/home",                                  icon: si("elevenlabs") },
+      { name: "Calendly",   url: "https://calendly.com/event_types",                                icon: si("calendly") },
+      { name: "Vercel",     url: "https://vercel.com/nashyds-projects/tsd-modernization-solutions", icon: si("vercel") },
+      { name: "GitHub",     url: "https://github.com/nashyD/tsd-modernization-solutions",           icon: si("github") },
+      { name: "Resend",     url: "https://resend.com/overview",                                     icon: si("resend") },
+      { name: "elu.dev",    url: "https://elu.dev/" },
+      { name: "Quo",        url: "https://quo.com" },
     ],
   },
   {
     project: "TSD Mobile Detailing",
     services: [
-      { name: "Vercel", url: "https://vercel.com/nashyds-projects/tsd-mobile-detailing", icon: si("vercel") },
-      { name: "GitHub", url: "https://github.com/nashyD/tsd-mobile-detailing",           icon: si("github") },
+      { name: "Calendly", url: "https://calendly.com/event_types",                          icon: si("calendly") },
+      { name: "Vercel",   url: "https://vercel.com/nashyds-projects/tsd-mobile-detailing",  icon: si("vercel") },
+      { name: "GitHub",   url: "https://github.com/nashyD/tsd-mobile-detailing",            icon: si("github") },
+      { name: "Quo",      url: "https://quo.com" },
     ],
   },
   {
@@ -66,6 +72,7 @@ const STACKS = [
     services: [
       { name: "Vercel", url: "https://vercel.com/nashyds-projects/tsd-ventures", icon: si("vercel") },
       { name: "GitHub", url: "https://github.com/nashyD/tsd-ventures",           icon: si("github") },
+      { name: "Quo",    url: "https://quo.com" },
     ],
   },
 ];

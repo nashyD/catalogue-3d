@@ -281,19 +281,24 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* ── Grid ───────────────────────────────────────────────────────── */
-/* auto-fit + max track width: under-filled rows center via justify-content,
-   so a lone card (e.g. School / 01) sits centered in its row instead of
-   stranded in the leftmost column. */
+/* Flex-wrap (not grid) so every under-filled row centers independently —
+   grid auto-fit shares column tracks across rows, leaving a lone 4th card
+   stranded left. */
 .grid {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  justify-content: center;
 }
 @media (min-width: 640px) {
   .grid {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 320px));
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 18px;
+  }
+  .grid > .card {
+    flex: 1 0 260px;
+    max-width: 320px;
   }
 }
 
