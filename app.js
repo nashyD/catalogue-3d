@@ -9,6 +9,7 @@ const SECTIONS = [
       { name: "Agent Arcade",                url: "https://agent-catalogue.vercel.app" },
       { name: "TSD Dialer",                  url: "https://tsd-dialer.vercel.app" },
       { name: "Boat Detailing",              url: "https://boat-detailing.vercel.app" },
+      { name: "Detailing Inventory",         url: "https://detailing-inventory.vercel.app" },
       { name: "Project Proposals",           url: "https://project-proposals-ruddy.vercel.app" },
     ],
   },
@@ -107,6 +108,8 @@ const ICON_MARKS = {
   "Boat Detailing": `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect x="15" y="4" width="1.4" height="16" fill="#2c5f8a"/><path d="M16.4 5 L25 17 L16.4 17 Z" fill="#7BB8E0"/><path d="M15 8 L7 17 L15 17 Z" fill="#a8d1ed"/><path d="M3 20 L29 20 L26 25 L6 25 Z" fill="#2c5f8a"/><path d="M2 28 Q7 25 12 28 T22 28 T32 28" stroke="#7BB8E0" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`,
 
   "Project Proposals": `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><path d="M8 4 L20 4 L26 10 L26 28 L8 28 Z" fill="#7BB8E0"/><path d="M20 4 L20 10 L26 10 Z" fill="#a8d1ed"/><rect x="11" y="14" width="11" height="1.6" rx="0.8" fill="#13294B"/><rect x="11" y="18" width="11" height="1.6" rx="0.8" fill="#13294B"/><rect x="11" y="22" width="7" height="1.6" rx="0.8" fill="#13294B"/></svg>`,
+
+  "Detailing Inventory": `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="20" width="22" height="8" rx="1" fill="#2c5f8a"/><rect x="8" y="12" width="16" height="8" rx="1" fill="#7BB8E0"/><rect x="11" y="4" width="10" height="8" rx="1" fill="#a8d1ed"/><line x1="16" y1="4" x2="16" y2="12" stroke="#13294B" stroke-width="0.9"/><line x1="16" y1="12" x2="16" y2="20" stroke="#13294B" stroke-width="0.9"/><line x1="16" y1="20" x2="16" y2="28" stroke="#a8d1ed" stroke-width="0.9"/></svg>`,
 
   "Stock Forecast": `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><polyline points="4,25 10,19 16,21 22,11 28,5" fill="none" stroke="#7BB8E0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="19" r="1.7" fill="#a8d1ed"/><circle cx="16" cy="21" r="1.7" fill="#a8d1ed"/><circle cx="22" cy="11" r="1.7" fill="#a8d1ed"/><circle cx="28" cy="5" r="1.7" fill="#a8d1ed"/></svg>`,
 
