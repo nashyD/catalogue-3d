@@ -1,4 +1,4 @@
-const CACHE = "tsd-catalogue-v3";
+const CACHE = "tsd-catalogue-v4";
 const ASSETS = [
   "/",
   "/index.html",
@@ -26,6 +26,9 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Network-first for all same-origin GETs: always try the live server,
+// fall back to cache when offline. Previously this was cache-first for
+// non-HTML which permanently served stale app.js / styles.css.
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -33,24 +36,21 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const acceptsHTML = (req.headers.get("accept") || "").includes("text/html");
-
-  if (acceptsHTML) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((c) => {
+          if (c) return c;
+          if (req.mode === "navigate") return caches.match("/index.html");
+          return Response.error();
         })
-        .catch(() =>
-          caches.match(req).then((c) => c || caches.match("/index.html"))
-        )
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
+      )
   );
 });
