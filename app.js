@@ -1,34 +1,41 @@
 // SECTIONS — Home tab. Edit titles, names, urls, and (optional) descriptions here.
+// `repo` is the GitHub repo name under github.com/nashyD/<repo>; omit if there is no repo.
 const SECTIONS = [
   {
     title: "TSD",
     projects: [
-      { name: "TSD Ventures",                url: "https://tsd-ventures.com" },
-      { name: "TSD Modernization Solutions", url: "https://tsd-modernization.com" },
-      { name: "TSD Mobile Detailing",        url: "https://tsd-detailing.com" },
-      { name: "Agent Arcade",                url: "https://agent-catalogue.vercel.app" },
-      { name: "TSD Dialer",                  url: "https://tsd-dialer.vercel.app" },
-      { name: "Boat Detailing",              url: "https://boat-detailing.vercel.app" },
-      { name: "Detailing Inventory",         url: "https://detailing-inventory.vercel.app" },
-      { name: "Project Proposals",           url: "https://project-proposals-ruddy.vercel.app" },
+      { name: "TSD Ventures",                url: "https://tsd-ventures.com",                          repo: "tsd-ventures" },
+      { name: "TSD Modernization Solutions", url: "https://tsd-modernization.com",                     repo: "tsd-modernization-solutions" },
+      { name: "TSD Mobile Detailing",        url: "https://tsd-detailing.com",                         repo: "tsd-mobile-detailing" },
+      { name: "Agent Arcade",                url: "https://agent-catalogue.vercel.app",                repo: "agent-catalogue" },
+      { name: "TSD Dialer",                  url: "https://tsd-dialer.vercel.app",                     repo: "tsd-dialer" },
+      { name: "Boat Detailing",              url: "https://boat-detailing.vercel.app",                 repo: "boat-detailing" },
+      { name: "Detailing Inventory",         url: "https://detailing-inventory.vercel.app",            repo: "detailing-inventory" },
+      { name: "Project Proposals",           url: "https://project-proposals-ruddy.vercel.app",        repo: "project-proposals" },
     ],
   },
   {
     title: "Personal",
     projects: [
-      { name: "Stock Forecast", url: "https://stock-forecast-sepia.vercel.app" },
-      { name: "Idea Sandbox",   url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app" },
-      { name: "Apartment",      url: "https://apartment-five-xi.vercel.app" },
+      { name: "Stock Forecast", url: "https://stock-forecast-sepia.vercel.app",                        repo: "stock-forecast" },
+      { name: "Idea Sandbox",   url: "https://idea-sandbox-ee1h45chm-nashyds-projects.vercel.app",     repo: "idea-sandbox" },
+      { name: "Apartment",      url: "https://apartment-five-xi.vercel.app",                           repo: "apartment" },
     ],
   },
   {
     title: "School",
     projects: [
-      { name: "Math Helper",            url: "https://math-explainer.vercel.app" },
-      { name: "Leadership User Manual", url: "https://leadership-user-manual.vercel.app" },
+      { name: "Math Helper",            url: "https://math-explainer.vercel.app",                     repo: "math-explainer" },
+      { name: "Leadership User Manual", url: "https://leadership-user-manual.vercel.app",             repo: "leadership_user_manual" },
     ],
   },
 ];
+
+const GITHUB_OWNER = "nashyD";
+const repoUrl = (repo) => `https://github.com/${GITHUB_OWNER}/${repo}`;
+
+const VERCEL_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L22 20H2L12 2Z" fill="currentColor"/></svg>`;
+const GITHUB_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>`;
 
 // STACKS — Stack tab. Service sign-in links grouped by project.
 // `icon` is optional; if omitted, the favicon for the URL's host is used.
@@ -127,16 +134,22 @@ const markHTML = (name) => ICON_MARKS[name]
   ? `<span class="icon-mark" aria-hidden="true">${ICON_MARKS[name]}</span>`
   : `<span class="prism" aria-hidden="true"><span></span><span></span><span></span><span></span></span>`;
 
-const cardHTML = (p, i) => `
-  <a class="card" href="${escape(p.url)}" target="_blank" rel="noopener noreferrer" style="--i:${i}" aria-label="${escape(p.name)}, opens ${escape(host(p.url))} in a new tab">
+const cardHTML = (p, i) => {
+  const github = p.repo ? repoUrl(p.repo) : null;
+  return `
+  <article class="card project-card" style="--i:${i}">
     ${markHTML(p.name)}
     <span class="card-body">
       <span class="card-name">${escape(p.name)}</span>
       <span class="card-meta">${escape(p.description || host(p.url))}</span>
     </span>
-    <span class="card-arrow" aria-hidden="true">&#8599;</span>
-  </a>
+    <span class="card-actions">
+      <a class="card-action" href="${escape(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escape(p.name)} deployment, opens ${escape(host(p.url))} in a new tab" title="Deployment">${VERCEL_ICON}</a>
+      ${github ? `<a class="card-action" href="${escape(github)}" target="_blank" rel="noopener noreferrer" aria-label="${escape(p.name)} GitHub repo, opens in a new tab" title="GitHub">${GITHUB_ICON}</a>` : ""}
+    </span>
+  </article>
 `;
+};
 
 let cardIndex = 0;
 const sectionHTML = (s) => {
