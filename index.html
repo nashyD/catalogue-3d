@@ -2,26 +2,84 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0c1524" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="TSD" />
+  <meta name="apple-mobile-web-app-title" content="TSD Overworld" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>TSD · Catalogue</title>
-  <meta name="description" content="The TSD Ventures project catalogue." />
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>TSD · Overworld</title>
+  <meta name="description" content="The TSD Ventures catalogue as a 3D voxel overworld — Minecraft physics, Terraria textures." />
   <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" />
+  <link rel="stylesheet" href="/world/world.css" />
 </head>
 <body>
-  <main class="page">
-    <header class="hero">
-      <div class="brand-mark" aria-hidden="true">
+  <canvas id="game"></canvas>
+
+  <!-- ── HUD overlay ──────────────────────────────────────────── -->
+  <div id="hud" class="hud">
+    <div class="hud-top">
+      <div class="hud-brand">
+        <span class="hud-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <rect width="64" height="64" rx="14" fill="#0c1524"/>
+            <g transform="translate(11 18) skewX(-12)">
+              <rect x="0"  y="0" width="12" height="28" rx="1.5" fill="#a8d1ed"/>
+              <rect x="12" y="0" width="12" height="28" rx="1.5" fill="#7BB8E0"/>
+              <rect x="24" y="0" width="12" height="28" rx="1.5" fill="#2c5f8a"/>
+              <rect x="36" y="0" width="12" height="28" rx="1.5" fill="#13294B"/>
+            </g>
+          </svg>
+        </span>
+        <span class="hud-titles">
+          <b>The Catalogue</b>
+          <i>Overworld</i>
+        </span>
+      </div>
+      <div class="hud-top-right">
+        <div class="gem" id="gemCounter" title="Hidden TSD gems">
+          <span class="gem-ico">&#9670;</span> <span id="gemCount">0</span><span class="gem-slash">/</span><span id="gemTotal">0</span>
+        </div>
+        <a class="hud-link" href="/classic">Classic <span aria-hidden="true">&#8599;</span></a>
+      </div>
+    </div>
+
+    <div class="crosshair" id="crosshair" aria-hidden="true"></div>
+
+    <div class="controls" id="controls">
+      <span><b>WASD</b> move</span>
+      <span><b>Shift</b> run</span>
+      <span><b>Space</b> jump &times;2</span>
+      <span><b>Mouse</b> look</span>
+      <span><b>E</b> / click &middot; visit</span>
+    </div>
+
+    <div class="prompt" id="prompt" hidden>
+      <div class="prompt-row">
+        <span class="prompt-mark" id="promptMark"></span>
+        <span class="prompt-text">
+          <span class="prompt-name" id="promptName"></span>
+          <span class="prompt-sub" id="promptSub"></span>
+        </span>
+      </div>
+      <div class="prompt-actions">
+        <span class="hint"><span class="key">E</span> / <span class="key">click</span> visit</span>
+        <span class="hint repo" id="promptRepo"><span class="key">R</span> repo</span>
+      </div>
+      <button class="visit-btn" id="visitBtn" hidden>Visit <span aria-hidden="true">&#8599;</span></button>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </div>
+
+  <!-- ── Click-to-play / pointer-lock overlay (desktop) ───────── -->
+  <div id="lock" class="lock" hidden>
+    <div class="lock-card">
+      <div class="lock-mark" aria-hidden="true">
         <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <rect width="64" height="64" rx="14" fill="#0c1524"/>
           <g transform="translate(11 18) skewX(-12)">
@@ -30,41 +88,43 @@
             <rect x="24" y="0" width="12" height="28" rx="1.5" fill="#2c5f8a"/>
             <rect x="36" y="0" width="12" height="28" rx="1.5" fill="#13294B"/>
           </g>
-          <g font-family="Inter, sans-serif" font-weight="700" fill="#fff" text-anchor="middle">
-            <text x="14" y="37" font-size="11">T</text>
-            <text x="26" y="37" font-size="11">S</text>
-            <text x="38" y="37" font-size="11">D</text>
-          </g>
         </svg>
       </div>
-      <p class="eyebrow">TSD VENTURES</p>
-      <h1 class="title"><em>The</em> Catalogue</h1>
-      <div class="diamond-divider" aria-hidden="true">
-        <span class="line"></span>
-        <span class="diamond">&#9670;</span>
-        <span class="line"></span>
-      </div>
-      <p class="kicker">Live deployments, single tap away.</p>
-    </header>
+      <p class="lock-eyebrow">TSD VENTURES</p>
+      <h1 class="lock-title">The Catalogue <em>Overworld</em></h1>
+      <p class="lock-kicker">Walk the hub. Find a monument. Click it to launch the project.</p>
+      <button id="playBtn" class="play-btn">Click to play</button>
+      <ul class="lock-controls">
+        <li><b>WASD</b> / arrows — move</li>
+        <li><b>Mouse</b> — look around</li>
+        <li><b>Shift</b> — sprint &middot; <b>Space</b> — jump (double-jump!)</li>
+        <li><b>E</b> or <b>left-click</b> — visit &middot; <b>R</b> / right-click — repo</li>
+        <li><b>Esc</b> — release the mouse</li>
+      </ul>
+      <p class="lock-foot">13 projects &middot; hidden gems to find &middot; tsd ventures</p>
+    </div>
+  </div>
 
-    <nav class="tabs" role="tablist" aria-label="Catalogue views">
-      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="catalogue" data-tab="home" type="button">Home</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="stack" data-tab="stack" type="button">Stack</button>
-    </nav>
+  <!-- ── Loading screen ──────────────────────────────────────── -->
+  <div id="loading" class="loading">
+    <div class="load-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <rect width="64" height="64" rx="14" fill="#0c1524"/>
+        <g transform="translate(11 18) skewX(-12)">
+          <rect x="0"  y="0" width="12" height="28" rx="1.5" fill="#a8d1ed"/>
+          <rect x="12" y="0" width="12" height="28" rx="1.5" fill="#7BB8E0"/>
+          <rect x="24" y="0" width="12" height="28" rx="1.5" fill="#2c5f8a"/>
+          <rect x="36" y="0" width="12" height="28" rx="1.5" fill="#13294B"/>
+        </g>
+      </svg>
+    </div>
+    <p class="load-text" id="loadText">Generating the overworld&hellip;</p>
+    <div class="load-bar"><span id="loadFill"></span></div>
+  </div>
 
-    <div class="catalogue" id="catalogue" role="tabpanel" aria-label="Project catalogue" data-panel="home"></div>
-    <div class="stack" id="stack" role="tabpanel" aria-label="Service stack" data-panel="stack" hidden></div>
-
-    <footer class="foot">
-      <div class="diamond-divider small" aria-hidden="true">
-        <span class="line"></span>
-        <span class="diamond">&#9670;</span>
-        <span class="line"></span>
-      </div>
-      <p>tsd ventures &middot; charlotte, nc</p>
-    </footer>
-  </main>
-
-  <script src="/app.js" type="module"></script>
+  <script type="importmap">
+    { "imports": { "three": "/world/lib/three.module.js" } }
+  </script>
+  <script type="module" src="/world/main.js"></script>
 </body>
 </html>
