@@ -98,6 +98,7 @@
         <li><b>WASD</b> / arrows — move</li>
         <li><b>Mouse</b> — look around</li>
         <li><b>Shift</b> — sprint &middot; <b>Space</b> — jump (double-jump!)</li>
+        <li>In water: hold <b>Space</b> to swim up, <b>Shift</b> to dive</li>
         <li><b>E</b> or <b>left-click</b> — visit &middot; <b>R</b> / right-click — repo</li>
         <li><b>Esc</b> — release the mouse</li>
       </ul>
@@ -122,8 +123,15 @@
     <div class="load-bar"><span id="loadFill"></span></div>
   </div>
 
+  <div id="underwater" class="underwater" aria-hidden="true"></div>
+
   <script type="importmap">
-    { "imports": { "three": "/world/lib/three.module.js" } }
+    {
+      "imports": {
+        "three": "/world/lib/three.module.js",
+        "three/addons/": "/world/lib/jsm/"
+      }
+    }
   </script>
   <script type="module" src="/world/main.js"></script>
 </body>

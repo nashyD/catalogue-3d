@@ -13,6 +13,7 @@ export class Input {
     this.locked = false;
     this.sprint = false;
     this._jump = false;
+    this._jumpHeldTouch = false;
     this._interact = false;
     this._repo = false;
     this.touch = { active: false, joy: { x: 0, y: 0 } };
@@ -130,7 +131,10 @@ export class Input {
 
     // Buttons
     const jump = wrap.querySelector("#btnJump");
-    jump.addEventListener("touchstart", (e) => { e.preventDefault(); this._jump = true; }, { passive: false });
+    jump.addEventListener("touchstart", (e) => { e.preventDefault(); this._jump = true; this._jumpHeldTouch = true; }, { passive: false });
+    const releaseJump = (e) => { e.preventDefault(); this._jumpHeldTouch = false; };
+    jump.addEventListener("touchend", releaseJump);
+    jump.addEventListener("touchcancel", releaseJump);
     const sprintBtn = wrap.querySelector("#btnSprint");
     sprintBtn.addEventListener("touchstart", (e) => {
       e.preventDefault(); this.sprint = !this.sprint; sprintBtn.classList.toggle("on", this.sprint);
@@ -157,6 +161,7 @@ export class Input {
 
   consumeLook() { const d = { dx: this.lookDX, dy: this.lookDY }; this.lookDX = 0; this.lookDY = 0; return d; }
   consumeJump() { const j = this._jump; this._jump = false; return j; }
+  get jumpHeld() { return !!this.keys["Space"] || this._jumpHeldTouch; }
   consumeInteract() { const i = this._interact; this._interact = false; return i; }
   consumeRepo() { const r = this._repo; this._repo = false; return r; }
 }

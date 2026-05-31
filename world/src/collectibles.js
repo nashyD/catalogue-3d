@@ -54,19 +54,20 @@ export class Collectibles {
       z = Math.max(3, Math.min(w.SIZE - 3, Math.round(z)));
       out.push([x, z]);
     };
-    push(w.cx + 30, w.cz - 30);                      // snowy peak
-    const ring = w.plazaOuter + 3;
+    for (const pk of (w.peaks || [])) push(pk.x, pk.z);   // snowy peaks
+    const ring = w.plazaOuter + 6;
     const golden = 2.39996;
-    for (let k = 0; k < 12; k++) {
-      const r = ring + (k % 4) * 3;
+    for (let k = 0; k < 22; k++) {
+      const r = ring + (k % 6) * 6;
       const a = k * golden;
       push(w.cx + Math.cos(a) * r, w.cz + Math.sin(a) * r);
     }
-    // tuck a couple under forest canopy if trees exist
-    for (let i = 0; i < Math.min(2, w.treePositions.length); i++) {
-      const t = w.treePositions[(i * 37) % w.treePositions.length];
-      push(t[0] + 1, t[2] + 1);
+    // tuck a few near trees / lake shores
+    for (let i = 0; i < Math.min(4, w.treePositions.length); i++) {
+      const t = w.treePositions[(i * 137 + 5) % w.treePositions.length];
+      push(t[0] + 2, t[2] + 1);
     }
+    for (const lk of (w.lakes || [])) push(lk.x + lk.r + 2, lk.z);
     // keep only land spots above the waterline, de-duplicated
     const seen = new Set();
     return out.filter(([x, z]) => {
@@ -75,7 +76,7 @@ export class Collectibles {
       const y = w.columnTopY(x, z);
       const top = w.get(x, y - 1, z);
       return y > w.SEA + 1 && top !== BLOCK.WATER && Math.hypot(x - w.cx, z - w.cz) > w.plazaOuter;
-    }).slice(0, 10);
+    }).slice(0, 16);
   }
 
   update(dt, t, playerPos) {

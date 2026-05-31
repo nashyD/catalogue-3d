@@ -1,27 +1,32 @@
 // ── Voxel island world ──────────────────────────────────────────────
 // Minecraft-style block grid + physics, surface-only meshing with
-// per-vertex ambient occlusion + directional shading for that blocky
-// Minecraft look, surfaced entirely with the Terraria atlas tiles.
+// per-vertex ambient occlusion + directional shading. Now larger, with
+// biomes (forest / plains / desert / snowy peaks / beaches), inland
+// lakes, and varied flora — all surfaced with the Terraria atlas tiles.
 import * as THREE from "three";
 
 export const BLOCK = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5,
   LOG: 6, LEAVES: 7, PLANK: 8, PATH: 9, STONE_BRICK: 10,
   CAROLINA_BRICK: 11, MARBLE: 12, NAVY: 13, LANTERN: 14, GOLD: 15,
-  SNOW: 16, FLOWER: 17,
+  SNOW: 16, FLOWER: 17, PINE: 18, CACTUS: 19, SANDSTONE: 20,
 };
 
-// Which atlas tile each block shows on top / sides / bottom.
+export const BIOME = { OCEAN: 0, BEACH: 1, PLAINS: 2, FOREST: 3, DESERT: 4, SNOW: 5, PLAZA: 6 };
+
 const FACE_TILES = {
   [BLOCK.GRASS]:          { top: "grass_top",    side: "grass_side",     bottom: "dirt" },
   [BLOCK.FLOWER]:         { top: "flower_grass", side: "grass_side",     bottom: "dirt" },
-  [BLOCK.SNOW]:           { top: "snow_grass",   side: "snow_grass",     bottom: "dirt" },
+  [BLOCK.SNOW]:           { top: "snow",         side: "snow_side",      bottom: "dirt" },
   [BLOCK.DIRT]:           { top: "dirt",         side: "dirt",           bottom: "dirt" },
   [BLOCK.STONE]:          { top: "stone",        side: "stone",          bottom: "stone" },
   [BLOCK.SAND]:           { top: "sand",         side: "sand",           bottom: "sand" },
+  [BLOCK.SANDSTONE]:      { top: "sandstone",    side: "sandstone",      bottom: "sandstone" },
   [BLOCK.WATER]:          { top: "water",        side: "water",          bottom: "water" },
   [BLOCK.LOG]:            { top: "log_top",      side: "log_side",       bottom: "log_top" },
   [BLOCK.LEAVES]:         { top: "leaves",       side: "leaves",         bottom: "leaves" },
+  [BLOCK.PINE]:           { top: "pine_leaves",  side: "pine_leaves",    bottom: "pine_leaves" },
+  [BLOCK.CACTUS]:         { top: "cactus",       side: "cactus",         bottom: "cactus" },
   [BLOCK.PLANK]:          { top: "plank",        side: "plank",          bottom: "plank" },
   [BLOCK.PATH]:           { top: "path",         side: "dirt",           bottom: "dirt" },
   [BLOCK.STONE_BRICK]:    { top: "stone_brick",  side: "stone_brick",    bottom: "stone_brick" },
@@ -32,8 +37,6 @@ const FACE_TILES = {
   [BLOCK.GOLD]:           { top: "gold_block",   side: "gold_block",     bottom: "gold_block" },
 };
 
-// 6 cube faces, CCW corners, with atlas-uv bits (av:0=texture top) and
-// vertex-offset bits used for both position and AO sampling.
 const FACES = [
   { dir: "top",    n: [0, 1, 0],  corners: [ {o:[0,1,0],au:0,av:1}, {o:[0,1,1],au:0,av:0}, {o:[1,1,1],au:1,av:0}, {o:[1,1,0],au:1,av:1} ] },
   { dir: "bottom", n: [0, -1, 0], corners: [ {o:[0,0,0],au:0,av:0}, {o:[1,0,0],au:1,av:0}, {o:[1,0,1],au:1,av:1}, {o:[0,0,1],au:0,av:1} ] },
@@ -43,9 +46,8 @@ const FACES = [
   { dir: "side",   n: [0, 0, -1], corners: [ {o:[1,0,0],au:0,av:1}, {o:[1,1,0],au:0,av:0}, {o:[0,1,0],au:1,av:0}, {o:[0,0,0],au:1,av:1} ] },
 ];
 
-// Per-face base brightness (Minecraft directional shading).
 const FACE_SHADE = { top: 1.0, bottom: 0.5, "1,0,0": 0.82, "-1,0,0": 0.82, "0,0,1": 0.68, "0,0,-1": 0.68 };
-const AO_TABLE = [0.5, 0.72, 0.86, 1.0]; // ao level 0..3 -> brightness
+const AO_TABLE = [0.5, 0.72, 0.86, 1.0];
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -75,28 +77,44 @@ function makeNoise(seed) {
 
 export class World {
   constructor(opts = {}) {
-    this.SIZE = opts.size || 110;
-    this.MAXY = opts.maxY || 44;
-    this.SEA = opts.sea || 7;
-    this.seed = opts.seed || 1337;
+    this.SIZE = opts.size || 160;
+    this.MAXY = opts.maxY || 56;
+    this.SEA = opts.sea || 9;
+    this.seed = opts.seed || 41071;
     this.cx = Math.floor(this.SIZE / 2);
     this.cz = Math.floor(this.SIZE / 2);
     this.plazaInner = opts.plazaInner || 26;
-    this.plazaOuter = opts.plazaOuter || 33;
+    this.plazaOuter = opts.plazaOuter || 34;
     this.plazaY = this.SEA + 2;
     this.voxels = new Uint8Array(this.SIZE * this.SIZE * this.MAXY);
+    this.biomeMap = new Uint8Array(this.SIZE * this.SIZE);
+    this.surface = new Int16Array(this.SIZE * this.SIZE);   // top solid y per column
     this.treePositions = [];
+    // inland lakes (centre x,z,radius,depth) — placed in the wilderness
+    this.lakes = [
+      { x: this.cx - 38, z: this.cz + 30, r: 13, d: 7 },
+      { x: this.cx + 34, z: this.cz + 34, r: 10, d: 6 },
+    ];
+    // tall peaks for snow
+    this.peaks = [
+      { x: this.cx + 44, z: this.cz - 40, r: 22, h: 26 },
+      { x: this.cx - 46, z: this.cz - 30, r: 16, h: 18 },
+    ];
   }
 
   idx(x, y, z) { return x + z * this.SIZE + y * this.SIZE * this.SIZE; }
+  idx2(x, z) { return x + z * this.SIZE; }
   inBounds(x, y, z) { return x >= 0 && x < this.SIZE && z >= 0 && z < this.SIZE && y >= 0 && y < this.MAXY; }
   get(x, y, z) { return this.inBounds(x, y, z) ? this.voxels[this.idx(x, y, z)] : BLOCK.AIR; }
   set(x, y, z, t) { if (this.inBounds(x, y, z)) this.voxels[this.idx(x, y, z)] = t; }
 
   isOpaque(x, y, z) { const t = this.get(x, y, z); return t !== BLOCK.AIR && t !== BLOCK.WATER; }
-  isSolid(x, y, z) { return this.isOpaque(x, y, z); } // player collides with opaque only
+  isSolid(x, y, z) { return this.isOpaque(x, y, z); }
+  isWater(x, y, z) { return this.get(x, y, z) === BLOCK.WATER; }
+  getBiome(x, z) { return this.inBounds(x, 0, z) ? this.biomeMap[this.idx2(x, z)] : BIOME.OCEAN; }
+  surfaceTop(x, z) { return this.inBounds(x, 0, z) ? this.surface[this.idx2(x, z)] : 0; }
+  get waterY() { return this.SEA + 1; }      // world-space top of the water surface
 
-  // Top standable surface y at a column (one above highest opaque block).
   columnTopY(x, z) {
     for (let y = this.MAXY - 1; y >= 0; y--) if (this.isOpaque(x, y, z)) return y + 1;
     return 0;
@@ -105,19 +123,26 @@ export class World {
   generate() {
     const { SIZE, SEA, cx, cz } = this;
     const ns = makeNoise(this.seed);
-    const SEABED = 4, LAND = 15, ROUGH = 8;
+    const SEABED = 5, LAND = 22, ROUGH = 7;
     const maxR = SIZE * 0.5;
-    const mtX = cx + 30, mtZ = cz - 30, mtR = 17, mtH = 16; // snowy peak in NE wilderness
 
     for (let z = 0; z < SIZE; z++) {
       for (let x = 0; x < SIZE; x++) {
-        const d = Math.hypot(x - cx, z - cz) / maxR;          // 0 center -> ~1 edge
-        const island = clamp(1.15 - d * 1.15, 0, 1);
-        const hill = ns.fbm(x * 0.045, z * 0.045, 4);
-        let h = Math.floor(SEABED + island * LAND + (hill - 0.5) * ROUGH * island);
+        const d = Math.hypot(x - cx, z - cz) / maxR;
+        const island = clamp(1.12 - d * 1.05, 0, 1);
+        const hill = ns.fbm(x * 0.035, z * 0.035, 5);
+        let h = Math.floor(SEABED + island * LAND + (hill - 0.5) * ROUGH * (0.4 + island));
 
-        const dM = Math.hypot(x - mtX, z - mtZ) / mtR;
-        if (dM < 1) h += Math.floor((1 - dM) * (1 - dM) * mtH);
+        // peaks
+        for (const pk of this.peaks) {
+          const dp = Math.hypot(x - pk.x, z - pk.z) / pk.r;
+          if (dp < 1) h += Math.floor(Math.pow(1 - dp, 1.7) * pk.h);
+        }
+        // inland lakes — carve a basin to an absolute floor below sea level
+        for (const lk of this.lakes) {
+          const dl = Math.hypot(x - lk.x, z - lk.z) / lk.r;
+          if (dl < 1) { const floor = SEA - 1 - Math.floor((1 - dl) * lk.d); h = Math.min(h, floor); }
+        }
 
         const dP = Math.hypot(x - cx, z - cz);
         let plaza = false;
@@ -128,46 +153,93 @@ export class World {
         }
         h = Math.max(1, Math.min(this.MAXY - 6, h));
 
-        let surf;
-        if (plaza) surf = BLOCK.MARBLE;
-        else if (h <= SEA + 1) surf = BLOCK.SAND;
-        else if (h >= SEA + 13) surf = BLOCK.SNOW;
-        else surf = (ns.hash(x * 7, z * 13) < 0.08) ? BLOCK.FLOWER : BLOCK.GRASS;
+        // ── biome ──
+        const temp = ns.fbm(x * 0.012 + 70, z * 0.012, 3);
+        const moist = ns.fbm(x * 0.012, z * 0.012 + 130, 3);
+        let biome;
+        if (plaza) biome = BIOME.PLAZA;
+        else if (h <= SEA) biome = BIOME.OCEAN;
+        else if (h <= SEA + 1) biome = BIOME.BEACH;
+        else if (h >= SEA + 15) biome = BIOME.SNOW;
+        else if (temp > 0.6 && moist < 0.42) biome = BIOME.DESERT;
+        else if (moist > 0.5) biome = BIOME.FOREST;
+        else biome = BIOME.PLAINS;
+        this.biomeMap[this.idx2(x, z)] = biome;
+        this.surface[this.idx2(x, z)] = h;
+
+        // surface + subsurface materials
+        let surf, sub = BLOCK.DIRT;
+        switch (biome) {
+          case BIOME.PLAZA: surf = BLOCK.MARBLE; break;
+          case BIOME.OCEAN:
+          case BIOME.BEACH: surf = BLOCK.SAND; sub = BLOCK.SAND; break;
+          case BIOME.DESERT: surf = BLOCK.SAND; sub = BLOCK.SANDSTONE; break;
+          case BIOME.SNOW: surf = BLOCK.SNOW; sub = BLOCK.STONE; break;
+          case BIOME.FOREST: surf = (ns.hash(x * 7, z * 13) < 0.05) ? BLOCK.FLOWER : BLOCK.GRASS; break;
+          default: surf = (ns.hash(x * 7, z * 13) < 0.1) ? BLOCK.FLOWER : BLOCK.GRASS; break;
+        }
 
         for (let y = 0; y <= h; y++) {
           let t;
           if (y === h) t = surf;
-          else if (plaza && y >= h - 2) t = BLOCK.STONE_BRICK; // plaza foundation
-          else if (y >= h - 3 && surf !== BLOCK.SAND) t = BLOCK.DIRT;
+          else if (plaza && y >= h - 2) t = BLOCK.STONE_BRICK;
+          else if (y >= h - 3) t = sub;
           else t = BLOCK.STONE;
           this.set(x, y, z, t);
         }
         if (h < SEA) for (let y = h + 1; y <= SEA; y++) this.set(x, y, z, BLOCK.WATER);
 
-        if ((surf === BLOCK.GRASS || surf === BLOCK.FLOWER) && dP > this.plazaOuter + 2 && h > SEA + 1 && h < SEA + 12) {
-          if (ns.hash(x * 911 + 7, z * 547 + 3) < 0.035) this.plantTree(x, h + 1, z, ns);
-        }
+        // flora by biome
+        if (dP > this.plazaOuter + 2) this._flora(x, z, h, biome, ns);
       }
     }
   }
 
-  plantTree(x, baseY, z, ns) {
-    const th = 4 + Math.floor(ns.hash(x * 3 + 1, z * 5 + 2) * 3); // 4..6
+  _flora(x, z, h, biome, ns) {
+    const r = ns.hash(x * 911 + 7, z * 547 + 3);
+    if (biome === BIOME.FOREST && r < 0.075) this.plantTree(x, h + 1, z, ns, false);
+    else if (biome === BIOME.PLAINS && r < 0.02) this.plantTree(x, h + 1, z, ns, false);
+    else if (biome === BIOME.SNOW && h < this.SEA + 22 && r < 0.05) this.plantTree(x, h + 1, z, ns, true);
+    else if (biome === BIOME.DESERT && r < 0.025) this.plantCactus(x, h + 1, z, ns);
+  }
+
+  plantTree(x, baseY, z, ns, pine) {
+    const th = (pine ? 5 : 4) + Math.floor(ns.hash(x * 3 + 1, z * 5 + 2) * 3);
     for (let i = 0; i < th; i++) this.set(x, baseY + i, z, BLOCK.LOG);
     const topY = baseY + th;
-    for (let dy = -1; dy <= 1; dy++) {
-      const r = dy === 1 ? 1 : 2;
-      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
-        if (Math.abs(dx) === r && Math.abs(dz) === r && dy < 1) continue; // round corners
+    const leaf = pine ? BLOCK.PINE : BLOCK.LEAVES;
+    if (pine) {
+      // conical canopy
+      let r = 2;
+      for (let dy = -3; dy <= 1; dy++) {
         const yy = topY + dy;
-        if (this.get(x + dx, yy, z + dz) === BLOCK.AIR) this.set(x + dx, yy, z + dz, BLOCK.LEAVES);
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (Math.abs(dx) + Math.abs(dz) <= r && this.get(x + dx, yy, z + dz) === BLOCK.AIR)
+            this.set(x + dx, yy, z + dz, leaf);
+        }
+        r = dy >= 0 ? 0 : r - (dy % 2 === 0 ? 1 : 0);
+        if (r < 0) r = 0;
       }
+      this.set(x, topY + 2, z, leaf);
+    } else {
+      for (let dy = -1; dy <= 1; dy++) {
+        const rr = dy === 1 ? 1 : 2;
+        for (let dx = -rr; dx <= rr; dx++) for (let dz = -rr; dz <= rr; dz++) {
+          if (Math.abs(dx) === rr && Math.abs(dz) === rr && dy < 1) continue;
+          const yy = topY + dy;
+          if (this.get(x + dx, yy, z + dz) === BLOCK.AIR) this.set(x + dx, yy, z + dz, leaf);
+        }
+      }
+      this.set(x, topY + 1, z, leaf);
     }
-    this.set(x, topY + 1, z, BLOCK.LEAVES);
     this.treePositions.push([x, baseY, z]);
   }
 
-  // Stamp a filled disc of one block type at height y (monument footprints/paths).
+  plantCactus(x, baseY, z, ns) {
+    const ch = 2 + Math.floor(ns.hash(x * 13 + 4, z * 17 + 9) * 3);
+    for (let i = 0; i < ch; i++) this.set(x, baseY + i, z, BLOCK.CACTUS);
+  }
+
   stampDisc(x0, z0, r, y, type) {
     for (let z = z0 - r; z <= z0 + r; z++)
       for (let x = x0 - r; x <= x0 + r; x++)
@@ -197,11 +269,7 @@ export class World {
           const nb = [x + face.n[0], y + face.n[1], z + face.n[2]];
           const sgn0 = c.o[ax[0]] === 1 ? 1 : -1;
           const sgn1 = c.o[ax[1]] === 1 ? 1 : -1;
-          const at = (m0, m1) => {
-            const p = [nb[0], nb[1], nb[2]];
-            p[ax[0]] += m0; p[ax[1]] += m1;
-            return this.isOpaque(p[0], p[1], p[2]) ? 1 : 0;
-          };
+          const at = (m0, m1) => { const p = [nb[0], nb[1], nb[2]]; p[ax[0]] += m0; p[ax[1]] += m1; return this.isOpaque(p[0], p[1], p[2]) ? 1 : 0; };
           const s1 = at(sgn0, 0), s2 = at(0, sgn1), cc = at(sgn0, sgn1);
           const ao = (s1 && s2) ? 0 : 3 - (s1 + s2 + cc);
           bright *= AO_TABLE[ao];
@@ -223,10 +291,10 @@ export class World {
             const nt = this.get(nx, ny, nz);
             const tile = face.dir === "top" ? tilesFor.top : face.dir === "bottom" ? tilesFor.bottom : tilesFor.side;
             if (isWater) {
-              if (nt !== BLOCK.AIR) continue;                  // expose water to air only
+              if (face.dir !== "top" || nt !== BLOCK.AIR) continue;   // only the water surface
               pushFace(wa, x, y, z, face, tile, false);
             } else {
-              if (nt !== BLOCK.AIR && nt !== BLOCK.WATER) continue; // hidden by opaque neighbour
+              if (nt !== BLOCK.AIR && nt !== BLOCK.WATER) continue;
               pushFace(op, x, y, z, face, tile, true);
             }
           }
@@ -246,11 +314,11 @@ export class World {
     };
 
     const opaqueMat = new THREE.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, side: THREE.DoubleSide });
-    const waterMat = new THREE.MeshLambertMaterial({
-      map: atlas.texture, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide,
-    });
+    const waterMat = new THREE.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
 
     this.opaqueMesh = makeMesh(op, opaqueMat);
+    this.opaqueMesh.castShadow = true;
+    this.opaqueMesh.receiveShadow = true;
     this.waterMesh = makeMesh(wa, waterMat);
     this.faceCount = (op.idx.length + wa.idx.length) / 6;
     return { opaqueMesh: this.opaqueMesh, waterMesh: this.waterMesh };

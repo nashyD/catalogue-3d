@@ -1,8 +1,12 @@
 // ── TSD Overworld ───────────────────────────────────────────────────
-// Minecraft-physics, Terraria-textured 3D version of the TSD catalogue.
-// Walk a third-person avatar around a voxel island hub; each project is
-// a monument you walk up to and click / press E to open.
+// Minecraft-physics, Terraria-textured 3D catalogue. Overhauled render:
+// ACES tone mapping, player-following sun shadows, bloom, animated water
+// + swim physics, biomes, vegetation and an underwater view.
 import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildAtlas } from "./src/textures.js";
 import { World } from "./src/world.js";
 import { Player } from "./src/player.js";
@@ -11,6 +15,9 @@ import { Hud } from "./src/hud.js";
 import { placeMonuments } from "./src/statues.js";
 import { Collectibles } from "./src/collectibles.js";
 import { repoUrl } from "./src/catalogue.js";
+import { createSky } from "./src/sky.js";
+import { createWaterMaterial } from "./src/water.js";
+import { createVegetation } from "./src/vegetation.js";
 
 const canvas = document.getElementById("game");
 const isTouch = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -20,126 +27,118 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(0xcfe9f7);
-scene.fog = new THREE.Fog(HORIZON, 48, 125);
+const FOG = { color: HORIZON.getHex(), near: 56, far: 230 };
+const UNDERFOG = { color: 0x1d5b86, near: 0.5, far: 24 };
+scene.fog = new THREE.Fog(FOG.color, FOG.near, FOG.far);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1200);
+const sunDir = new THREE.Vector3(0.55, 0.78, 0.32).normalize();
 
-// ── sky dome (Terraria daytime gradient) ──
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(400, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4f9fd6) }, bot: { value: new THREE.Color(0xdff1fb) } },
-    vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `varying vec3 vP; uniform vec3 top; uniform vec3 bot;
-      void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(bot, top, pow(h, 0.62)), 1.0); }`,
-  })
-);
-scene.add(sky);
-
-// ── sun + clouds ──
-const sunDir = new THREE.Vector3(0.5, 0.82, 0.28).normalize();
-const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture("#fff8e0", "#ffd97a"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-sunSprite.scale.set(46, 46, 1);
-sunSprite.position.copy(sunDir).multiplyScalar(330);
-scene.add(sunSprite);
-
-const cloudTex = cloudTexture();
-const clouds = new THREE.Group();
-for (let i = 0; i < 16; i++) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-  const sc = 22 + (i * 53 % 30);
-  s.scale.set(sc, sc * 0.5, 1);
-  s.position.set((i * 67 % 240) - 120, 58 + (i * 31 % 26), (i * 113 % 240) - 120 + 55);
-  s.userData.speed = 0.6 + (i % 5) * 0.22;
-  clouds.add(s);
-}
-scene.add(clouds);
+const sky = createSky(scene, sunDir);
 
 // ── lights ──
-scene.add(new THREE.HemisphereLight(0xdff1fb, 0x4a6647, 0.95));
-const sun = new THREE.DirectionalLight(0xfff3da, 1.35);
-sun.position.copy(sunDir).multiplyScalar(60);
-scene.add(sun);
-scene.add(new THREE.AmbientLight(0x3b4a63, 0.35));
+scene.add(new THREE.HemisphereLight(0xbfe3fb, 0x4d6b42, 0.8));
+scene.add(new THREE.AmbientLight(0x33425a, 0.32));
+const sun = new THREE.DirectionalLight(0xfff2d6, 2.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 160;
+sun.shadow.camera.left = -44; sun.shadow.camera.right = 44;
+sun.shadow.camera.top = 44; sun.shadow.camera.bottom = -44;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.5;
+const sunTarget = new THREE.Object3D();
+scene.add(sun, sunTarget);
+sun.target = sunTarget;
 
-// ── build the world ──
-hud.setProgress(0.08, "Carving the island…");
-const world = new World({ size: 110, seed: 41071 });
+// ── post-processing (bloom) ──
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.5, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 
-let player, input, collectibles, monuments = [], beacon;
-let activeMonument = null;
+let player, input, collectibles, vegetation, monuments = [], beacon, waterMat, splash;
+let activeMonument = null, underwater = false;
 const clock = new THREE.Clock();
+
+const underwaterEl = document.getElementById("underwater");
 
 boot();
 
 async function boot() {
   await frame();
+  hud.setProgress(0.08, "Carving the island…");
+  const world = new World({ size: 160, seed: 41071 });
+  globalThis.__world = world;
   world.generate();
-  hud.setProgress(0.32, "Raising the monuments…");
+  hud.setProgress(0.3, "Raising the monuments…");
   await frame();
 
   const placed = await placeMonuments(world, scene);
-  monuments = placed.monuments;
-  beacon = placed.beacon;
-  hud.setProgress(0.55, "Painting Terraria textures…");
+  monuments = placed.monuments; beacon = placed.beacon;
+  hud.setProgress(0.5, "Painting Terraria textures…");
   await frame();
 
   const atlas = buildAtlas();
   const { opaqueMesh, waterMesh } = world.build(atlas);
   scene.add(opaqueMesh, waterMesh);
-  waterRef = waterMesh;
-  hud.setProgress(0.82, "Scattering hidden gems…");
+  waterMesh.material.dispose();
+  waterMat = createWaterMaterial({ sunDir, fogColor: FOG.color, fogNear: FOG.near, fogFar: FOG.far });
+  waterMesh.material = waterMat;
+  waterMesh.renderOrder = 1;
+  this_world = world;
+  hud.setProgress(0.68, "Planting the wilderness…");
+  await frame();
+
+  vegetation = createVegetation(world, scene);
+  hud.setProgress(0.84, "Scattering hidden gems…");
   await frame();
 
   collectibles = new Collectibles(world, scene);
   hud.setGemTotal(collectibles.total);
   collectibles.onCollect = (n) => { hud.setGems(n); hud.toast(`<b>&#9670; Gem ${n}/${collectibles.total}</b> &middot; found`, 1600); };
-  collectibles.onComplete = () => {
-    hud.toast(`<b>&#9670; All ${collectibles.total} TSD gems found!</b><br>You know this island better than anyone.`, 5000);
-    beacon.glow.material.opacity = 1; beacon.glow.scale.set(7, 7, 1);
-  };
+  collectibles.onComplete = () => { hud.toast(`<b>&#9670; All ${collectibles.total} TSD gems found!</b><br>You know this island better than anyone.`, 5000); beacon.glow.material.opacity = 1; beacon.glow.scale.set(7, 7, 1); };
 
-  // player + contact shadow
   player = new Player(world);
   const spawnY = world.columnTopY(world.cx, world.cz + 6);
   player.spawn(world.cx + 0.5, spawnY, world.cz + 6.5);
-  player.camYaw = 0; player.camPitch = 0.3;          // face the beacon
+  player.camYaw = 0; player.camPitch = 0.3;
   scene.add(player.object);
 
-  blobShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 1.5),
-    new THREE.MeshBasicMaterial({ map: radialTexture("rgba(0,0,0,0.55)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false })
-  );
-  blobShadow.rotation.x = -Math.PI / 2;
-  scene.add(blobShadow);
+  splash = makeSplash();
+  scene.add(splash.points);
 
   input = new Input(canvas);
   hud.onPlay(() => canvas.requestPointerLock?.());
   hud.onVisit(() => input.triggerInteract());
   document.addEventListener("pointerlockchange", () => {
-    if (document.pointerLockElement === canvas) hud.hideLock();
-    else hud.showLock();
+    if (document.pointerLockElement === canvas) hud.hideLock(); else hud.showLock();
   });
 
   window.OVERWORLD = { player, world, input, camera, scene, monuments, collectibles, get active() { return activeMonument; } };
-
   hud.setProgress(1, "Ready");
   hud.finishLoading();
-  if (isTouch) hud.toast("Drag to look &middot; left stick to move &middot; tap a monument's <b>Visit</b>", 4200);
+  if (isTouch) hud.toast("Drag to look &middot; left stick to move &middot; hold <b>JUMP</b> to swim up", 4600);
   else hud.showLock();
-  hud.fadeControlsAfter(14000);
+  hud.fadeControlsAfter(15000);
 
   renderer.setAnimationLoop(tick);
 }
 
-let blobShadow, waterRef;
+let this_world = null;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+  const world = this_world;
 
   input?.update();
   const paused = !isTouch && !input.locked;
@@ -147,10 +146,18 @@ function tick() {
 
   if (player) {
     player.update(dt, input, camera);
-    updateBlobShadow();
-
-    // interaction: nearest monument within range
     if (!paused) handleInteraction();
+
+    // splash on water entry
+    if (player.enteredWater) { player.enteredWater = false; triggerSplash(player.position.x, world.waterY, player.position.z); }
+
+    // sun shadow follows the player
+    sunTarget.position.copy(player.position);
+    sun.position.copy(player.position).addScaledVector(sunDir, 70);
+
+    // underwater state (camera submerged)
+    const cu = world.isWater(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z));
+    if (cu !== underwater) setUnderwater(cu);
   }
 
   // animate monuments
@@ -158,22 +165,20 @@ function tick() {
     const isActive = m === activeMonument;
     m.emblem.position.y = m.emblemBaseY + Math.sin(t * 1.6 + m.center.x) * 0.16;
     m.glow.position.y = m.emblem.position.y;
-    const pulse = 0.6 + Math.sin(t * 3) * 0.12;
     m.glow.material.opacity = isActive ? 0.95 : 0.55;
     const s = isActive ? 1.95 + Math.sin(t * 6) * 0.08 : 1.7;
     m.emblem.scale.set(s, s, 1);
     m.ring.material.opacity = isActive ? 0.35 + Math.sin(t * 5) * 0.18 : 0;
   }
-  if (beacon) { beacon.prism.position.y = world.plazaY + 5.2 + Math.sin(t * 1.2) * 0.2; beacon.glow.position.y = beacon.prism.position.y; }
+  if (beacon) { beacon.prism.position.y = this_world.plazaY + 5.2 + Math.sin(t * 1.2) * 0.2; beacon.glow.position.y = beacon.prism.position.y; }
 
   collectibles?.update(dt, t, player.position);
+  vegetation?.update(t);
+  if (waterMat) waterMat.uniforms.u_time.value = t;
+  sky.update(dt, camera.position);
+  updateSplash(dt);
 
-  // clouds drift + sky follows camera
-  for (const c of clouds.children) { c.position.x += c.userData.speed * dt; if (c.position.x > 150) c.position.x = -150; }
-  sky.position.copy(camera.position);
-  if (waterRef) waterRef.position.y = Math.sin(t * 0.9) * 0.04;
-
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 function handleInteraction() {
@@ -183,50 +188,70 @@ function handleInteraction() {
     const d = Math.hypot(px - m.center.x, pz - m.center.z);
     if (d < m.radius && d < bestD) { bestD = d; best = m; }
   }
-  if (best !== activeMonument) {
-    activeMonument = best;
-    if (best) hud.showPrompt(best.project); else hud.hidePrompt();
-  }
-  if (input.consumeInteract() && activeMonument) {
-    window.open(activeMonument.project.url, "_blank", "noopener");
-  }
-  if (input.consumeRepo() && activeMonument?.project.repo) {
-    window.open(repoUrl(activeMonument.project.repo), "_blank", "noopener");
-  }
+  if (best !== activeMonument) { activeMonument = best; best ? hud.showPrompt(best.project) : hud.hidePrompt(); }
+  if (input.consumeInteract() && activeMonument) window.open(activeMonument.project.url, "_blank", "noopener");
+  if (input.consumeRepo() && activeMonument?.project.repo) window.open(repoUrl(activeMonument.project.repo), "_blank", "noopener");
 }
 
-function updateBlobShadow() {
-  if (!blobShadow) return;
-  const gx = Math.floor(player.position.x), gz = Math.floor(player.position.z);
-  const gy = world.columnTopY(gx, gz);
-  blobShadow.position.set(player.position.x, gy + 0.02, player.position.z);
-  const air = Math.max(0, player.position.y - gy);
-  const k = Math.max(0.4, 1 - air * 0.12);
-  blobShadow.scale.set(k, k, 1);
-  blobShadow.material.opacity = 0.5 * k;
+function setUnderwater(on) {
+  underwater = on;
+  const f = on ? UNDERFOG : FOG;
+  scene.fog.color.setHex(f.color);
+  scene.fog.near = f.near; scene.fog.far = f.far;
+  if (waterMat) {
+    waterMat.uniforms.fogColor.value.setHex(f.color);
+    waterMat.uniforms.fogNear.value = f.near;
+    waterMat.uniforms.fogFar.value = f.far;
+  }
+  if (underwaterEl) underwaterEl.classList.toggle("on", on);
 }
 
-// ── helpers ──
-function radialTexture(inner, outer) {
-  const c = document.createElement("canvas"); c.width = c.height = 128;
-  const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, inner); g.addColorStop(1, outer);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// ── splash particles ──
+function makeSplash() {
+  const N = 28;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(N * 3), 3));
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const g = c.getContext("2d").createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, "rgba(220,240,255,0.95)"); g.addColorStop(1, "rgba(180,220,250,0)");
+  const ctx = c.getContext("2d"); ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.PointsMaterial({ map: tex, size: 0.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(geo, mat); pts.visible = false; pts.frustumCulled = false;
+  return { points: pts, geo, mat, N, vel: new Float32Array(N * 3), life: 0 };
 }
-function cloudTexture() {
-  const c = document.createElement("canvas"); c.width = 128; c.height = 64;
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  const puff = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
-  [[40,40,20],[64,34,24],[88,42,18],[54,46,20],[78,46,16]].forEach(([x,y,r]) => puff(x,y,r));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+function triggerSplash(x, y, z) {
+  const s = splash; s.life = 1; s.points.visible = true;
+  const pos = s.geo.attributes.position.array;
+  for (let i = 0; i < s.N; i++) {
+    pos[i * 3] = x; pos[i * 3 + 1] = y + 0.1; pos[i * 3 + 2] = z;
+    const a = (i / s.N) * Math.PI * 2, sp = 1.5 + (i % 4);
+    s.vel[i * 3] = Math.cos(a) * sp * 0.4;
+    s.vel[i * 3 + 1] = 3 + (i % 5);
+    s.vel[i * 3 + 2] = Math.sin(a) * sp * 0.4;
+  }
+  s.geo.attributes.position.needsUpdate = true;
 }
-function frame() { return new Promise((r) => requestAnimationFrame(() => r())); }
+function updateSplash(dt) {
+  const s = splash; if (!s || s.life <= 0) return;
+  s.life -= dt * 1.6;
+  const pos = s.geo.attributes.position.array;
+  for (let i = 0; i < s.N; i++) {
+    s.vel[i * 3 + 1] -= 14 * dt;
+    pos[i * 3] += s.vel[i * 3] * dt;
+    pos[i * 3 + 1] += s.vel[i * 3 + 1] * dt;
+    pos[i * 3 + 2] += s.vel[i * 3 + 2] * dt;
+  }
+  s.geo.attributes.position.needsUpdate = true;
+  s.mat.opacity = Math.max(0, s.life);
+  if (s.life <= 0) s.points.visible = false;
+}
+
+function frame() { return new Promise((r) => setTimeout(r, 0)); }
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
 });

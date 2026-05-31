@@ -27,6 +27,7 @@ const TILE_NAMES = [
   "plank", "log_side", "log_top", "leaves", "water",
   "path", "stone_brick", "carolina_brick", "marble", "navy_polished",
   "lantern", "gold_block", "snow_grass", "flower_grass",
+  "sandstone", "snow", "pine_leaves", "cactus", "snow_side",
 ];
 
 const slotOf = (i) => ({ col: i % COLS, row: Math.floor(i / COLS) });
@@ -281,6 +282,41 @@ function paintTile(name, p) {
       p.fill("#C9B896");
       p.scatter(["#D8C9A6", "#B5A37E", "#E2D6B4"], 0.45);
       for (let n = 0; n < 6; n++) { const x = (p.rand() * TILE) | 0, y = (p.rand() * TILE) | 0; p.px(x, y, "#FFF7D6"); }
+      break;
+    }
+    case "sandstone": {
+      p.fill("#D9C08A");
+      p.scatter(["#CBB078", "#E4CE9C", "#C2A66E"], 0.4);
+      for (let y = 0; y < TILE; y += 6) for (let x = 0; x < TILE; x++) p.px(x, y, "#B89A60"); // strata
+      break;
+    }
+    case "snow": {
+      p.fill("#EEF4F7");
+      p.scatter(["#FFFFFF", "#DCE9F0", "#E6F0F5"], 0.4);
+      for (let n = 0; n < 8; n++) p.px((p.rand() * TILE) | 0, (p.rand() * TILE) | 0, "#FFFFFF");
+      break;
+    }
+    case "snow_side": {
+      // snowy cap melting into rock/dirt
+      p.fill("#6E6E7A");
+      p.scatter(["#5C5C68", "#7E7E8A"], 0.5);
+      for (let x = 0; x < TILE; x++) {
+        const h = 9 + ((p.rand() * 5) | 0);
+        for (let y = 0; y < h; y++) p.px(x, y, y < h - 2 ? "#EEF4F7" : "#D2DEE6");
+      }
+      break;
+    }
+    case "pine_leaves": {
+      p.fill("#2C5E3A");
+      p.scatter(["#214B2D", "#3A7048", "#1C4226"], 0.7);
+      for (let n = 0; n < 10; n++) { const x = (p.rand() * TILE) | 0, y = (p.rand() * TILE) | 0; p.px(x, y, "#173820"); p.px(x + 1, y, "#173820"); }
+      break;
+    }
+    case "cactus": {
+      p.fill("#4E8A3C");
+      p.scatter(["#447E34", "#5C9A46", "#3C6E2E"], 0.4);
+      for (let y = 0; y < TILE; y++) { p.px(2, y, "#356828"); p.px(TILE - 3, y, "#5FA84C"); } // edge shading
+      for (let y = 2; y < TILE; y += 5) for (let x = 6; x < TILE; x += 8) p.px(x, y, "#E6E8C0"); // spines
       break;
     }
     default: {
